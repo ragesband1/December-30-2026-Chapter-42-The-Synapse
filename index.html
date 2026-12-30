@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chapter 42: The Synapse — By Dorphidic Walise</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon: #00ffcc;
+      --deep: #0a1f1c;
+      --glass: rgba(10, 31, 28, 0.72);
+      --border: rgba(0, 255, 204, 0.35);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at top, #0f3831 0%, #05110f 70%, #020807 100%);
+      color: #e6fff9;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-display { font-family: 'Orbitron', sans-serif; }
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+    #sparkler-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 90;
+    }
+    .glass-panel {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: 0 0 24px rgba(0, 255, 204, 0.14), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .rainbow-border {
+      position: relative;
+      border: 1px solid transparent;
+      background:
+        linear-gradient(rgba(7, 24, 21, 0.92), rgba(7, 24, 21, 0.92)) padding-box,
+        linear-gradient(120deg, #00ffcc, #00b8ff, #a855f7, #ff4ecd, #00ffcc) border-box;
+      background-size: 100% 100%, 300% 300%;
+      animation: rainbowShift 8s linear infinite;
+    }
+    @keyframes rainbowShift {
+      0% { background-position: 0 0, 0% 50%; }
+      50% { background-position: 0 0, 100% 50%; }
+      100% { background-position: 0 0, 0% 50%; }
+    }
+    .syn-btn {
+      transition: all 2s ease;
+      background: linear-gradient(135deg, rgba(0,255,204,0.18), rgba(0,184,255,0.18));
+      border: 1px solid rgba(0,255,204,0.45);
+      color: #eafffa;
+    }
+    .syn-btn:hover {
+      background: linear-gradient(135deg, rgba(0,255,204,0.42), rgba(168,85,247,0.38));
+      border-color: #00ffcc;
+      box-shadow: 0 0 22px rgba(0,255,204,0.55), 0 0 40px rgba(168,85,247,0.28);
+      transform: translateY(-2px);
+    }
+    .syn-btn-fast {
+      transition: all 0.2s ease;
+    }
+    .floating-dmg {
+      position: fixed; pointer-events: none; z-index: 45;
+      font-weight: 800; font-size: 1rem;
+      text-shadow: 0 0 8px rgba(0,0,0,0.9);
+      animation: floatUp 0.9s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -48px) scale(1.25); }
+    }
+    .bar-track {
+      background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,204,0.25);
+      overflow: hidden; border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0,255,204,0.4); border-radius: 9999px; }
+    .touch-pad {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+  <!-- UI Sparkler Trail & Victory Fireworks Overlay -->
+  <canvas id="sparkler-canvas"></canvas>
+
+  <!-- Floating Damage / Notification Layer -->
+  <div id="float-layer" class="fixed inset-0 pointer-events-none z-40"></div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden glass-panel rounded-full px-5 py-2 text-sm font-semibold text-[#00ffcc] shadow-lg text-center max-w-[92vw]"></div>
+
+  <!-- START / CLASS SELECTION SCREEN -->
+  <div id="start-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#030c0a]/80 backdrop-blur-md">
+    <div class="rainbow-border rounded-3xl p-6 sm:p-8 max-w-3xl w-full max-h-[92vh] overflow-y-auto custom-scroll text-center shadow-2xl">
+      <div class="inline-block px-3 py-1 rounded-full text-xs font-semibold tracking-widest uppercase bg-[#00ffcc]/15 text-[#00ffcc] border border-[#00ffcc]/40 mb-3">
+        April 3, 2017 • Interactive 3D Action-RPG
+      </div>
+      <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#00ffcc] via-[#7ef9ff] to-[#ff72e1]">
+        Chapter 42: The Synapse
+      </h1>
+      <p class="text-sm sm:text-base text-teal-100/80 mt-1 mb-5">By: <span class="font-semibold text-[#00ffcc]">Dorphidic Walise</span></p>
+
+      <!-- Class Selection -->
+      <div class="text-left mb-2 text-xs uppercase tracking-wider text-teal-200/80 font-semibold">Choose Sylon's Class:</div>
+      <div id="class-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        <button data-class="Synaptic Medic" class="class-card glass-panel rounded-2xl p-4 text-left syn-btn ring-2 ring-[#00ffcc]">
+          <div class="font-bold text-[#00ffcc] text-base">Synaptic Medic</div>
+          <div class="text-xs text-teal-100/75 mt-1">Balanced healing & beam. High Patience regen.</div>
+          <div class="text-[11px] mt-2 text-teal-200">HP 120 • ATK 18 • SPD 1.0</div>
+        </button>
+        <button data-class="Humble Surgeon" class="class-card glass-panel rounded-2xl p-4 text-left syn-btn">
+          <div class="font-bold text-sky-300 text-base">Humble Surgeon</div>
+          <div class="text-xs text-teal-100/75 mt-1">Precision scalpel bursts & strong Humility defense.</div>
+          <div class="text-[11px] mt-2 text-teal-200">HP 150 • ATK 22 • SPD 0.95</div>
+        </button>
+        <button data-class="Neural Alchemist" class="class-card glass-panel rounded-2xl p-4 text-left syn-btn">
+          <div class="font-bold text-fuchsia-300 text-base">Neural Alchemist</div>
+          <div class="text-xs text-teal-100/75 mt-1">Fast dynamic formulas & rapid circulation speed.</div>
+          <div class="text-[11px] mt-2 text-teal-200">HP 105 • ATK 20 • SPD 1.2</div>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 mb-5">
+        <button id="btn-play" class="syn-btn rounded-2xl px-8 py-3 font-display font-bold text-base sm:text-lg tracking-wide shadow-lg">
+          PLAY 3D GAME
+        </button>
+        <button id="btn-open-story-start" class="syn-btn rounded-2xl px-5 py-3 text-sm font-semibold">
+          Read Full Story
+        </button>
+        <button id="btn-open-rig-start" class="syn-btn rounded-2xl px-5 py-3 text-sm font-semibold">
+          Rig Info (Taglish)
+        </button>
+      </div>
+
+      <div class="text-xs text-teal-100/70 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-black/30 rounded-xl p-3 border border-[#00ffcc]/20">
+        <div><span class="text-[#00ffcc] font-bold">WASD / Arrows</span> Move</div>
+        <div><span class="text-[#00ffcc] font-bold">Click / F</span> Attack</div>
+        <div><span class="text-[#00ffcc] font-bold">G</span> Gauze Heal</div>
+        <div><span class="text-[#00ffcc] font-bold">E</span> Talk • <span class="text-[#00ffcc] font-bold">V</span> Cam</div>
+      </div>
+
+      <div id="start-highscore" class="mt-4 text-xs text-teal-200/80"></div>
+    </div>
+  </div>
+
+  <!-- HUD OVERLAY -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- Top Left: Player Stats -->
+    <div class="absolute top-3 left-3 glass-panel rounded-2xl p-3 w-60 sm:w-72 pointer-events-auto">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <div>
+          <span id="hud-name" class="font-display font-bold text-sm text-[#00ffcc]">Sylon</span>
+          <span id="hud-class" class="text-[11px] text-teal-200/80 ml-1">Synaptic Medic</span>
+        </div>
+        <span id="hud-level" class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#00ffcc]/20 text-[#00ffcc] border border-[#00ffcc]/40">Lv. 1</span>
+      </div>
+      <!-- HP -->
+      <div class="text-[10px] flex justify-between text-emerald-200"><span>HP</span><span id="hud-hp-txt">120/120</span></div>
+      <div class="bar-track h-2.5 mb-1.5"><div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-[#00ffcc] transition-all duration-150" style="width:100%"></div></div>
+      <!-- Patience / Mana -->
+      <div class="text-[10px] flex justify-between text-sky-200"><span>Patience / Energy</span><span id="hud-mp-txt">100/100</span></div>
+      <div class="bar-track h-2 mb-1.5"><div id="hud-mp-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-150" style="width:100%"></div></div>
+      <!-- XP -->
+      <div class="text-[10px] flex justify-between text-fuchsia-200"><span>XP</span><span id="hud-xp-txt">0/100</span></div>
+      <div class="bar-track h-1.5"><div id="hud-xp-bar" class="h-full bg-gradient-to-r from-fuchsia-400 to-pink-400 transition-all duration-200" style="width:0%"></div></div>
+      <div class="flex items-center justify-between mt-2 text-[11px] text-teal-100/90">
+        <span>Humility: <b id="hud-hum" class="text-[#00ffcc]">10</b></span>
+        <span>Gauze: <b id="hud-gauze" class="text-emerald-300">5</b></span>
+        <span>SP: <b id="hud-sp" class="text-amber-300">1</b></span>
+      </div>
+    </div>
+
+    <!-- Top Center: Boss HP Bar -->
+    <div id="boss-hud" class="absolute top-3 left-1/2 -translate-x-1/2 hidden glass-panel rounded-2xl px-4 py-2 w-[90vw] max-w-md pointer-events-auto border-rose-400/50">
+      <div class="flex justify-between items-center text-xs font-bold mb-1">
+        <span id="boss-name" class="text-rose-300 font-display tracking-wide">Scotch-Tape Leviathan</span>
+        <span id="boss-hp-txt" class="text-rose-200">300/300</span>
+      </div>
+      <div class="bar-track h-3 border-rose-400/40"><div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-orange-400 to-amber-300 transition-all duration-150" style="width:100%"></div></div>
+    </div>
+
+    <!-- Top Right: Mini-map + Endless Badge + High Score -->
+    <div class="absolute top-3 right-3 flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="glass-panel rounded-2xl p-2 flex flex-col items-center">
+        <canvas id="minimap" width="120" height="120" class="rounded-xl bg-[#041210] border border-[#00ffcc]/30"></canvas>
+        <div class="flex items-center justify-between w-full mt-1 text-[10px] px-1">
+          <span id="mode-badge" class="font-bold text-[#00ffcc]">Story Lv.1</span>
+          <span id="score-badge" class="text-amber-300 font-bold">0 pts</span>
+        </div>
+        <div id="hs-badge" class="text-[9px] text-teal-200/75 w-full text-center mt-0.5">Best: 0 • Lv.1</div>
+      </div>
+      <!-- Quick Menu Buttons -->
+      <div class="flex flex-wrap justify-end gap-1.5 max-w-[230px]">
+        <button id="btn-inv" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">Bag</button>
+        <button id="btn-skills" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">Skills</button>
+        <button id="btn-story" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">Story</button>
+        <button id="btn-rig" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">Rig</button>
+        <button id="btn-cam" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">Cam (V)</button>
+        <button id="btn-music" class="syn-btn rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">BGM: On</button>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Quest Tracker -->
+    <div class="absolute bottom-3 left-3 glass-panel rounded-2xl p-3 w-64 sm:w-72 pointer-events-auto hidden sm:block">
+      <div class="text-[11px] font-display font-bold uppercase tracking-wider text-[#00ffcc] mb-1">Active Quests</div>
+      <ul id="quest-list" class="text-xs space-y-1 text-teal-100/90"></ul>
+    </div>
+
+    <!-- Interact Prompt -->
+    <div id="interact-prompt" class="absolute bottom-24 left-1/2 -translate-x-1/2 hidden pointer-events-auto">
+      <button id="btn-interact" class="rainbow-border rounded-full px-5 py-2 text-sm font-bold text-[#00ffcc] shadow-xl">
+        Press E to Talk
+      </button>
+    </div>
+
+    <!-- Action Bar (Bottom Center) -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 pointer-events-auto">
+      <button id="btn-attack" class="syn-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold">Attack (F)</button>
+      <button id="btn-heal" class="syn-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold">Gauze (G)</button>
+      <button id="btn-dash" class="syn-btn rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-bold">Dash</button>
+    </div>
+
+    <!-- Mobile Touch Joystick (Bottom Right on small screens) -->
+    <div class="sm:hidden fixed bottom-16 right-3 pointer-events-auto touch-pad">
+      <div class="grid grid-cols-3 gap-1">
+        <div></div>
+        <button data-move="up" class="m-btn glass-panel w-11 h-11 rounded-xl text-[#00ffcc] font-bold">▲</button>
+        <div></div>
+        <button data-move="left" class="m-btn glass-panel w-11 h-11 rounded-xl text-[#00ffcc] font-bold">◀</button>
+        <button data-move="down" class="m-btn glass-panel w-11 h-11 rounded-xl text-[#00ffcc] font-bold">▼</button>
+        <button data-move="right" class="m-btn glass-panel w-11 h-11 rounded-xl text-[#00ffcc] font-bold">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NPC DIALOGUE MODAL -->
+  <div id="dialogue-modal" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 hidden w-[92vw] max-w-xl glass-panel rainbow-border rounded-2xl p-4 pointer-events-auto">
+    <div class="flex items-center justify-between mb-1">
+      <span id="dlg-speaker" class="font-display font-bold text-[#00ffcc] text-sm">Dr. Wondernaut</span>
+      <button id="dlg-close" class="text-xs px-2 py-0.5 rounded bg-white/10 hover:bg-white/20">Close</button>
+    </div>
+    <p id="dlg-text" class="text-xs sm:text-sm text-teal-50 leading-relaxed mb-3"></p>
+    <div id="dlg-actions" class="flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- GENERIC MODAL (Story / Inventory / Skills / Rig Info) -->
+  <div id="generic-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-panel rainbow-border rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="modal-title" class="font-display text-lg sm:text-xl font-bold text-[#00ffcc]">Modal</h2>
+        <button id="modal-close" class="syn-btn rounded-xl px-3 py-1 text-xs font-bold">Close</button>
+      </div>
+      <div id="modal-body" class="text-xs sm:text-sm text-teal-50/90 space-y-3 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- BOSS VICTORY DIALOG (Click OUTSIDE backdrop = Fireworks + Auto Endless Mode!) -->
+  <div id="victory-backdrop" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div id="victory-box" class="glass-panel rainbow-border rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl">
+      <div class="text-xs uppercase tracking-widest text-amber-300 font-bold mb-1">Boss Defeated!</div>
+      <h2 id="victory-title" class="font-display text-2xl sm:text-3xl font-extrabold text-[#00ffcc] mb-2">The Synapse Prevails!</h2>
+      <p id="victory-desc" class="text-sm text-teal-100/85 mb-5">
+        Humility and patience conquered the Scotch-Tape Leviathan! Your score has been permanently saved.
+      </p>
+      <div id="victory-stats" class="text-xs bg-black/35 rounded-xl p-3 border border-[#00ffcc]/25 mb-5 space-y-1"></div>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btn-next-level" class="syn-btn rounded-2xl px-5 py-3 font-bold text-sm">Next Level</button>
+        <button id="btn-endless" class="syn-btn rounded-2xl px-5 py-3 font-bold text-sm border-fuchsia-400/60">Endless Game (Lv.1–100)</button>
+      </div>
+      <p class="text-[11px] text-teal-200/70 mt-4">Tip: Click anywhere <b>outside</b> this box for fireworks & instant Endless Mode!</p>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ==================== 1. EMBEDDED VERBATIM STORY ====================
+    const FULL_STORY = `April 3 2017 — Chapter 42: The Synapse — By: Dorphidic Walise
+
+Once upon a time there lived the highschool man finished in 4 year college and graduated the Bachelor Degree of Science in Synapses. His course is to become the Synaptic wherein his named is Sylon. He's the one who make stabilize / connect nerve cells to work properly for the ailments, tissues and even our systems in the body to move furtherly.
+
+Sylon's first patient is Meranda. Then she is the one who didn't work properly with both hands and feet. Sylon notice that it's only the circulation that stop beating of nerves, so the way Sylon do is to make Meranda have steady / erect her own position to stabilize nerve to be in normal position. Meranda thanked Sylon: "I didn't have mental illness for nerves in hands and feet because just to make stretch, erect and relax."
+
+The next injury patient is Sengy — he's the one who accidentally eaten the nerve by the shark. Sylon mistakenly tries to seal Sengy's open wounded leg and bleeding nerves with scotch tape out of pride and impatience.
+
+Then the stranger came: Dr. Wondernaut, scientist for scotch tape medicine and synapse, and the father of Sengy! Dr. Wondernaut stopped them and warned Sylon that scotch tape cannot stop the bleeding of open nerves and could cause a 50/50 life-or-death domino effect. He scolded Sylon: "Don't become pride, be humble Sylon. Be patient and not impatient!"
+
+Sylon humbled himself and listened to Dr. Wondernaut. Dr. Wondernaut advised using medicinal gauze that connects separated nerves and arteries so 50% blood circulation stabilizes and avoids shark parasite infection. Sylon rolled the medicinal gauze over Sengy's nerves again and again with patience and humility. Sengy survived and healed!
+
+From then on, Sylon became known as "The Synapse" — the doctor of humble and patience, using gauze for healing nerves instead of scotch tape for pride and impatience.
+
+Moral Lesson:
+For every doctor, we need to listen to other doctors also, despite our insensitiveness known as pride and impatience. With patience and humility, you can heal and avoid death or risks.`;
+
+    // ==================== 2. PERMANENT HIGH SCORES (NEVER DELETED) ====================
+    const HS_KEY = 'chapter42_synapse_permanent_highscores_v1';
+    function loadHighScores() {
+      try {
+        const raw = localStorage.getItem(HS_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { bestScore: 0, highestLevel: 1, bestTime: null, updatedAt: null, history: [] };
+    }
+    function saveHighScore(score, level, elapsedSec) {
+      try {
+        const hs = loadHighScores();
+        let changed = false;
+        if (score > hs.bestScore) { hs.bestScore = score; changed = true; }
+        if (level > hs.highestLevel) { hs.highestLevel = level; changed = true; }
+        if (hs.bestTime === null || elapsedSec < hs.bestTime) { hs.bestTime = Math.floor(elapsedSec); changed = true; }
+        hs.updatedAt = new Date().toLocaleString();
+        hs.history = [{ score, level, date: hs.updatedAt }, ...(hs.history || [])].slice(0, 10);
+        localStorage.setItem(HS_KEY, JSON.stringify(hs));
+        return changed;
+      } catch (e) { return false; }
+    }
+
+    // ==================== 3. AUDIO (WEB AUDIO SFX, BGM) & VOICE SYNTHESIS ====================
+    let audioCtx = null;
+    let bgmTimer = null;
+    let bgmEnabled = true;
+
+    function ensureAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playTone(freq, type = 'sine', dur = 0.15, vol = 0.08, endFreq = null) {
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    const SFX = {
+      step: () => playTone(110 + Math.random() * 25, 'triangle', 0.05, 0.025, 65),
+      laser: () => playTone(760, 'sawtooth', 0.14, 0.06, 220),
+      hit: () => playTone(160, 'square', 0.11, 0.07, 55),
+      heal: () => { playTone(523, 'sine', 0.2, 0.08); setTimeout(() => playTone(659, 'sine', 0.22, 0.08), 80); setTimeout(() => playTone(784, 'sine', 0.3, 0.09), 160); },
+      horn: () => playTone(95, 'sawtooth', 0.7, 0.1, 68),
+      firework: () => { playTone(380 + Math.random() * 400, 'triangle', 0.22, 0.06, 90); }
+    };
+
+    function startBGM() {
+      if (bgmTimer) return;
+      const notes = [196, 246.94, 293.66, 329.63, 293.66, 246.94, 220, 261.63];
+      let idx = 0;
+      bgmTimer = setInterval(() => {
+        if (!bgmEnabled || !audioCtx || audioCtx.state !== 'running') return;
+        playTone(notes[idx % notes.length], 'sine', 0.55, 0.018);
+        if (idx % 2 === 0) playTone(notes[idx % notes.length] / 2, 'triangle', 0.65, 0.016);
+        idx++;
+      }, 650);
+    }
+
+    function speakVoice(text, style = 'doom') {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        if (style === 'doom') {
+          utt.pitch = 0.45;
+          utt.rate = 0.85;
+        } else {
+          utt.pitch = 1.05;
+          utt.rate = 0.98;
+          const asian = voices.find(v => /en-PH|en-SG|en-IN|ja-JP|zh-/i.test(v.lang));
+          if (asian) utt.voice = asian;
+        }
+        window.speechSynthesis.speak(utt);
+      } catch (e) {}
+    }
+
+    // ==================== 4. SPARKLER CURSOR & FIREWORKS CANVAS ====================
+    const spCanvas = document.getElementById('sparkler-canvas');
+    const spCtx = spCanvas.getContext('2d');
+    let spParticles = [];
+
+    function resizeSparkler() {
+      spCanvas.width = window.innerWidth;
+      spCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeSparkler);
+    resizeSparkler();
+
+    window.addEventListener('pointermove', (e) => {
+      if (Math.random() > 0.45) return;
+      const colors = ['#00ffcc', '#7ef9ff', '#a855f7', '#ff72e1', '#fff'];
+      spParticles.push({
+        x: e.clientX, y: e.clientY,
+        vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4 - 0.3,
+        life: 1, size: 2 + Math.random() * 2,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    });
+
+    function spawnFireworks(count = 6) {
+      SFX.firework();
+      const colors = ['#00ffcc', '#ff4ecd', '#facc15', '#38bdf8', '#a855f7'];
+      for (let b = 0; b < count; b++) {
+        const cx = spCanvas.width * (0.2 + Math.random() * 0.6);
+        const cy = spCanvas.height * (0.2 + Math.random() * 0.45);
+        for (let i = 0; i < 24; i++) {
+          const ang = (Math.PI * 2 * i) / 24;
+          const spd = 2 + Math.random() * 4.5;
+          spParticles.push({
+            x: cx, y: cy,
+            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            life: 1.4, size: 2.5 + Math.random() * 3,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+    }
+
+    function tickSparkler() {
+      spCtx.clearRect(0, 0, spCanvas.width, spCanvas.height);
+      for (let i = spParticles.length - 1; i >= 0; i--) {
+        const p = spParticles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.life -= 0.028;
+        if (p.life <= 0) { spParticles.splice(i, 1); continue; }
+        spCtx.globalAlpha = Math.max(0, Math.min(1, p.life));
+        spCtx.fillStyle = p.color;
+        spCtx.beginPath();
+        spCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        spCtx.fill();
+      }
+      spCtx.globalAlpha = 1;
+      requestAnimationFrame(tickSparkler);
+    }
+    tickSparkler();
+
+    // ==================== 5. GAME STATE & RPG SYSTEMS ====================
+    const CLASSES = {
+      'Synaptic Medic': { hp: 120, mp: 110, atk: 18, spd: 1.0, hum: 12, color: 0x00ffcc },
+      'Humble Surgeon': { hp: 150, mp: 90, atk: 22, spd: 0.95, hum: 15, color: 0x38bdf8 },
+      'Neural Alchemist': { hp: 105, mp: 130, atk: 20, spd: 1.18, hum: 10, color: 0xe879f9 }
+    };
+
+    const state = {
+      started: false,
+      paused: false,
+      className: 'Synaptic Medic',
+      cameraMode: '3p', // '3p' or '1p'
+      camYaw: 0,
+      camPitch: 0.35,
+      score: 0,
+      gameLevel: 1,
+      endless: false,
+      startTime: Date.now(),
+      player: {
+        level: 1, xp: 0, xpNext: 100, sp: 1,
+        hp: 120, maxHp: 120, mp: 110, maxMp: 110,
+        atk: 18, spd: 1.0, humility: 12,
+        gauze: 5, scotchTape: 1, nodes: 0,
+        equippedWeapon: 'Synapse Blade',
+        equippedArmor: 'Humility Shield',
+        velY: 0, onGround: true, attackCd: 0, dashCd: 0, stepTimer: 0
+      },
+      skills: {
+        humilityAura: 0,
+        patienceRegen: 0,
+        gauzeMastery: 0,
+        dynamicCirc: 0,
+        twistAgility: 0
+      },
+      quests: {
+        meranda: { title: 'Main 1: Help Meranda (Stretch, Erect & Relax)', done: false },
+        sengy: { title: 'Main 2: Speak to Dr. Wondernaut & Heal Sengy (Gauze)', done: false },
+        boss: { title: 'Main 3: Defeat Scotch-Tape Leviathan', done: false },
+        nodes: { title: 'Side: Collect 5 Synapse Nodes', done: false, progress: 0, goal: 5 }
+      },
+      inventory: [
+        { id: 'gauze', name: 'Medicinal Gauze', desc: 'Heals +45 HP & stabilizes nerves.', count: 5, type: 'consumable' },
+        { id: 'formula', name: 'Dynamic Formula', desc: 'Restores +40 Patience/Energy.', count: 3, type: 'consumable' },
+        { id: 'blade', name: 'Synapse Blade', desc: 'Equipped Weapon (+6 ATK).', count: 1, type: 'equip' },
+        { id: 'shield', name: 'Humility Shield', desc: 'Equipped Shield (+4 Humility).', count: 1, type: 'equip' },
+        { id: 'tape', name: 'Scotch Tape (Warning!)', desc: 'DO NOT USE on open nerves! Pride damages HP (-25).', count: 1, type: 'hazard' }
+      ],
+      speakingNpc: null
+    };
+
+    // ==================== 6. THREE.JS 3D SCENE & ARTICULATED HUMANOID RIG ====================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x051513);
+    scene.fog = new THREE.FogExp2(0x051513, 0.016);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+
+    // Lighting
+    const hemi = new THREE.HemisphereLight(0x7ef9ff, 0x0a1f1c, 0.9);
+    scene.add(hemi);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(18, 32, 16);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+    const neonPt = new THREE.PointLight(0x00ffcc, 1.4, 45);
+    neonPt.position.set(0, 6, 0);
+    scene.add(neonPt);
+
+    // Ground Plane (Neural Clinic + Seaside Dock)
+    const floorGeo = new THREE.CircleGeometry(58, 48);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x0c2420, roughness: 0.72, metalness: 0.2 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Glowing Synapse Grid Lines
+    const grid = new THREE.GridHelper(110, 44, 0x00ffcc, 0x0f3b34);
+    grid.position.y = 0.02;
+    scene.add(grid);
+
+    // Zone Rings & Holographic Pillars
+    function createZoneRing(x, z, r, color) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(r - 0.18, r, 48),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.04, z);
+      scene.add(m);
+    }
+    createZoneRing(-14, -6, 4.5, 0x00ffcc); // Meranda's Rehab Bay
+    createZoneRing(14, -6, 4.5, 0x38bdf8);  // Sengy's Shark Dock
+    createZoneRing(0, -24, 9.0, 0xf43f5e);  // Boss Arena
+
+    const pillarGeo = new THREE.CylinderGeometry(0.65, 0.85, 6, 12);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x103832, emissive: 0x00ffcc, emissiveIntensity: 0.22, metalness: 0.5, roughness: 0.3 });
+    const pillarPositions = [[-8, -14], [8, -14], [-18, -16], [18, -16], [-10, 8], [10, 8]];
+    pillarPositions.forEach(([px, pz]) => {
+      const p = new THREE.Mesh(pillarGeo, pillarMat);
+      p.position.set(px, 3, pz);
+      p.castShadow = true;
+      scene.add(p);
+    });
+
+    // Articulated 3D Humanoid Rig Builder (All 8 anatomical sections!)
+    function createHumanoidRig(opts = {}) {
+      const suitColor = opts.suitColor ?? 0x00ffcc;
+      const skinColor = opts.skinColor ?? 0xf1c7a5;
+      const sssColor = 0xe89b80; // warm subsurface-like tint for ears/nose
+      const scale = opts.scale ?? 1.0;
+
+      const root = new THREE.Group(); // 4. Pelvis / Hips root bone
+      root.scale.setScalar(scale);
+
+      const suitMat = new THREE.MeshStandardMaterial({ color: suitColor, roughness: 0.35, metalness: 0.45 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.55 });
+      const sssMat = new THREE.MeshStandardMaterial({ color: sssColor, emissive: 0x3a120b, emissiveIntensity: 0.25, roughness: 0.5 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x142624, roughness: 0.5, metalness: 0.4 });
+
+      // Hips
+      const hips = new THREE.Group();
+      hips.position.y = 0.98;
+      const hipsMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.26), darkMat);
+      hips.add(hipsMesh);
+      root.add(hips);
+
+      // 3. Thorax, Ribcage & Abdomen (3 spine segments)
+      const spine = new THREE.Group();
+      spine.position.y = 0.14;
+      hips.add(spine);
+      const abdomenMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.22), suitMat);
+      abdomenMesh.position.y = 0.11;
+      spine.add(abdomenMesh);
+
+      const chest = new THREE.Group();
+      chest.position.y = 0.22;
+      spine.add(chest);
+      const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.28), suitMat);
+      chestMesh.position.y = 0.14;
+      chest.add(chestMesh);
+
+      const upperChest = new THREE.Group();
+      upperChest.position.y = 0.28;
+      chest.add(upperChest);
+
+      // 2. Neck & Clavicles (auto-lift shoulders)
+      const neck = new THREE.Group();
+      neck.position.y = 0.06;
+      upperChest.add(neck);
+      const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.14, 10), skinMat);
+      neckMesh.position.y = 0.07;
+      neck.add(neckMesh);
+
+      // 1. Head, Cranium & Facial Rig (Jaw, LeftEye, RightEye, SSS ears/nose)
+      const head = new THREE.Group();
+      head.position.y = 0.16;
+      neck.add(head);
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 14), skinMat);
+      cranium.scale.set(0.92, 1.08, 0.96);
+      cranium.position.y = 0.16;
+      head.add(cranium);
+
+      const jaw = new THREE.Group();
+      jaw.position.set(0, 0.08, 0.05);
+      const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.15), skinMat);
+      jawMesh.position.y = -0.02;
+      jaw.add(jawMesh);
+      head.add(jaw);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: opts.eyeColor ?? 0x00ffcc });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+      leftEye.position.set(-0.065, 0.18, 0.165);
+      head.add(leftEye);
+      const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+      rightEye.position.set(0.065, 0.18, 0.165);
+      head.add(rightEye);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 6), sssMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0.14, 0.19);
+      head.add(nose);
+      const lEar = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), sssMat);
+      lEar.position.set(-0.185, 0.16, 0);
+      head.add(lEar);
+      const rEar = lEar.clone();
+      rEar.position.x = 0.185;
+      head.add(rEar);
+
+      // Helper for Arms + Twist Bones + Hands & Phalanges
+      function buildArm(side) {
+        const clavicle = new THREE.Group();
+        clavicle.position.set(side * 0.28, 0.0, 0);
+        upperChest.add(clavicle);
+
+        const upperArm = new THREE.Group();
+        upperArm.position.set(side * 0.06, -0.02, 0);
+        clavicle.add(upperArm);
+
+        const upperArmTwist = new THREE.Group();
+        upperArm.add(upperArmTwist);
+        const uMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.34, 8), suitMat);
+        uMesh.position.y = -0.17;
+        upperArmTwist.add(uMesh);
+
+        const lowerArm = new THREE.Group();
+        lowerArm.position.y = -0.34;
+        upperArm.add(lowerArm);
+
+        const forearmTwist = new THREE.Group();
+        lowerArm.add(forearmTwist);
+        const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.32, 8), skinMat);
+        lMesh.position.y = -0.16;
+        forearmTwist.add(lMesh);
+
+        const hand = new THREE.Group();
+        hand.position.y = -0.33;
+        forearmTwist.add(hand);
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.05), skinMat);
+        hand.add(palm);
+        // Finger cluster (representing phalanges)
+        for (let f = -1; f <= 1; f++) {
+          const finger = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), skinMat);
+          finger.position.set(f * 0.025, -0.065, 0.01);
+          hand.add(finger);
+        }
+
+        return { clavicle, upperArm, upperArmTwist, lowerArm, forearmTwist, hand };
+      }
+      const leftArm = buildArm(-1);
+      const rightArm = buildArm(1);
+
+      // Optional Synapse Blade/Staff in right hand
+      if (opts.hasWeapon) {
+        const blade = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.02, 0.03, 0.95, 8),
+          new THREE.MeshBasicMaterial({ color: 0x00ffcc })
+        );
+        blade.rotation.x = Math.PI / 2;
+        blade.position.set(0, -0.04, 0.38);
+        rightArm.hand.add(blade);
+      }
+
+      // 7 & 8. Thighs, Knees (hinge), Shins, Ankles, Feet & Toes
+      function buildLeg(side) {
+        const upperLeg = new THREE.Group();
+        upperLeg.position.set(side * 0.14, -0.1, 0);
+        hips.add(upperLeg);
+        const tMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.44, 8), darkMat);
+        tMesh.position.y = -0.22;
+        upperLeg.add(tMesh);
+
+        const lowerLeg = new THREE.Group();
+        lowerLeg.position.y = -0.44;
+        upperLeg.add(lowerLeg);
+        const sMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.055, 0.42, 8), suitMat);
+        sMesh.position.y = -0.21;
+        lowerLeg.add(sMesh);
+
+        const foot = new THREE.Group();
+        foot.position.set(0, -0.42, 0.04);
+        lowerLeg.add(foot);
+        const fMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.2), darkMat);
+        foot.add(fMesh);
+
+        const toes = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.08), darkMat);
+        toes.position.set(0, -0.01, 0.12);
+        foot.add(toes);
+
+        return { upperLeg, lowerLeg, foot, toes };
+      }
+      const leftLeg = buildLeg(-1);
+      const rightLeg = buildLeg(1);
+
+      return {
+        root,
+        bones: { hips, spine, chest, upperChest, neck, head, jaw, leftArm, rightArm, leftLeg, rightLeg }
+      };
+    }
+
+    function animateRig(rig, t, moving, speaking, attacking) {
+      const b = rig.bones;
+      // Natural breathing idle on 3 spine segments
+      const breath = Math.sin(t * 2.4) * 0.025;
+      b.spine.rotation.x = breath;
+      b.chest.rotation.x = breath * 0.8;
+      b.upperChest.rotation.x = breath * 0.6;
+      b.hips.position.y = 0.98 + (moving ? Math.abs(Math.sin(t * 9)) * 0.05 : Math.sin(t * 2.4) * 0.015);
+
+      // Lip-sync Jaw bounce
+      b.jaw.rotation.x = speaking ? Math.abs(Math.sin(t * 14)) * 0.35 : 0;
+
+      // Walk cycle legs + knee hinge + foot ground contact
+      const swing = moving ? Math.sin(t * 9) * 0.55 : 0;
+      b.leftLeg.upperLeg.rotation.x = swing;
+      b.rightLeg.upperLeg.rotation.x = -swing;
+      b.leftLeg.lowerLeg.rotation.x = moving ? Math.max(0, -swing * 0.65) : 0;
+      b.rightLeg.lowerLeg.rotation.x = moving ? Math.max(0, swing * 0.65) : 0;
+
+      // Arms + twist bones + clavicle auto-lift
+      b.leftArm.upperArm.rotation.x = -swing * 0.7;
+      b.rightArm.upperArm.rotation.x = attacking ? -1.4 : swing * 0.7;
+      b.rightArm.forearmTwist.rotation.y = attacking ? Math.sin(t * 20) * 0.5 : 0;
+      b.rightArm.clavicle.rotation.z = attacking ? 0.25 : 0;
+      b.leftArm.clavicle.rotation.z = moving ? Math.sin(t * 9) * 0.04 : 0;
+    }
+
+    // Player Sylon
+    const playerRig = createHumanoidRig({ suitColor: 0x00ffcc, hasWeapon: true });
+    playerRig.root.position.set(0, 0, 10);
+    scene.add(playerRig.root);
+
+    // NPCs
+    const npcs = [
+      {
+        id: 'meranda', name: 'Meranda', x: -14, z: -6, style: 'asian',
+        rig: createHumanoidRig({ suitColor: 0xa855f7, eyeColor: 0xffc6ff }),
+        dialogue: 'Salamat Sylon! My hands and feet lost nerve circulation. Help me perform Stretch, Erect, and Relax posture therapy!'
+      },
+      {
+        id: 'sengy', name: 'Sengy', x: 14, z: -6, style: 'asian',
+        rig: createHumanoidRig({ suitColor: 0x38bdf8, eyeColor: 0x7ef9ff }),
+        dialogue: 'A shark bit my leg and damaged my open nerves! Please don’t use scotch tape — listen to my father, Dr. Wondernaut, and use Medicinal Gauze!'
+      },
+      {
+        id: 'wondernaut', name: 'Dr. Wondernaut', x: 11, z: -3, style: 'doom',
+        rig: createHumanoidRig({ suitColor: 0xf59e0b, eyeColor: 0xffd166 }),
+        dialogue: 'Halt, Sylon! Pride and impatience with scotch tape cause a 50/50 death risk. Be humble, be patient, and roll Medicinal Gauze to reconnect Sengy’s nerves!'
+      }
+    ];
+    npcs.forEach(n => {
+      n.rig.root.position.set(n.x, 0, n.z);
+      scene.add(n.rig.root);
+    });
+
+    // Collectible Synapse Nodes
+    const pickups = [];
+    function spawnPickups() {
+      const geo = new THREE.OctahedronGeometry(0.45);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
+      const coords = [[-6, 2], [6, 2], [-12, -1], [0, -6], [16, -2], [-4, -15]];
+      coords.forEach(([x, z]) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, 1.1, z);
+        scene.add(m);
+        pickups.push({ mesh: m, collected: false });
+      });
+    }
+    spawnPickups();
+
+    // Enemies & Boss
+    let enemies = [];
+    let projectiles = [];
+    let boss = null;
+
+    function createEnemyMesh(isBoss, levelScale) {
+      const g = new THREE.Group();
+      const col = isBoss ? 0xf43f5e : 0x0ea5e9;
+      const body = new THREE.Mesh(
+        new THREE.ConeGeometry(isBoss ? 1.8 : 0.65, isBoss ? 4.8 : 1.7, 10),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.35 })
+      );
+      body.rotation.x = Math.PI / 2;
+      body.position.y = isBoss ? 2.1 : 1.0;
+      g.add(body);
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(isBoss ? 0.35 : 0.14, isBoss ? 1.8 : 0.7, isBoss ? 1.4 : 0.5),
+        new THREE.MeshStandardMaterial({ color: isBoss ? 0xfbbf24 : 0x7ef9ff })
+      );
+      fin.position.set(0, isBoss ? 3.4 : 1.6, 0);
+      g.add(fin);
+      return g;
+    }
+
+    function spawnWave(levelNum) {
+      // Clear old enemies
+      enemies.forEach(e => scene.remove(e.mesh));
+      enemies = [];
+      if (boss) { scene.remove(boss.mesh); boss = null; }
+
+      const count = Math.min(14, 3 + Math.floor(levelNum * 0.6));
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count;
+        const dist = 16 + Math.random() * 12;
+        const mesh = createEnemyMesh(false, levelNum);
+        mesh.position.set(Math.cos(ang) * dist, 0, -18 + Math.sin(ang) * dist * 0.6);
+        scene.add(mesh);
+        const maxHp = Math.round(45 + levelNum * 18);
+        enemies.push({
+          mesh, hp: maxHp, maxHp,
+          atk: Math.round(6 + levelNum * 2.2),
+          spd: 2.8 + Math.min(3.5, levelNum * 0.08),
+          cd: 0
+        });
+      }
+
+      // Spawn Giant Boss
+      const bMesh = createEnemyMesh(true, levelNum);
+      bMesh.position.set(0, 0, -24);
+      scene.add(bMesh);
+      const bHp = Math.round(280 + (levelNum - 1) * 95);
+      boss = {
+        name: levelNum === 1 ? 'Scotch-Tape Leviathan' : `Pride Phantom Lv.${levelNum}`,
+        mesh: bMesh, hp: bHp, maxHp: bHp,
+        atk: Math.round(14 + levelNum * 3.5),
+        spd: 3.1 + Math.min(2.5, levelNum * 0.05),
+        cd: 0
+      };
+      document.getElementById('boss-hud').classList.remove('hidden');
+      document.getElementById('boss-name').textContent = boss.name;
+      updateHUD();
+    }
+
+    // ==================== 7. UI HELPERS ====================
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
+    }
+
+    function floatingText(text, color = '#00ffcc') {
+      const div = document.createElement('div');
+      div.className = 'floating-dmg';
+      div.style.left = `${48 + (Math.random() * 8 - 4)}%`;
+      div.style.top = `${38 + (Math.random() * 8 - 4)}%`;
+      div.style.color = color;
+      div.textContent = text;
+      document.getElementById('float-layer').appendChild(div);
+      setTimeout(() => div.remove(), 900);
+    }
+
+    function updateHUD() {
+      const p = state.player;
+      document.getElementById('hud-class').textContent = state.className;
+      document.getElementById('hud-level').textContent = `Lv. ${p.level}`;
+      document.getElementById('hud-hp-txt').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+      document.getElementById('hud-mp-txt').textContent = `${Math.ceil(p.mp)}/${p.maxMp}`;
+      document.getElementById('hud-mp-bar').style.width = `${Math.max(0, (p.mp / p.maxMp) * 100)}%`;
+      document.getElementById('hud-xp-txt').textContent = `${p.xp}/${p.xpNext}`;
+      document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (p.xp / p.xpNext) * 100)}%`;
+      document.getElementById('hud-hum').textContent = p.humility;
+      document.getElementById('hud-gauze').textContent = p.gauze;
+      document.getElementById('hud-sp').textContent = p.sp;
+
+      document.getElementById('mode-badge').textContent = state.endless ? `Endless Lv.${state.gameLevel}/100` : `Story Lv.${state.gameLevel}`;
+      document.getElementById('score-badge').textContent = `${state.score} pts`;
+      const hs = loadHighScores();
+      document.getElementById('hs-badge').textContent = `Best: ${hs.bestScore} • Lv.${hs.highestLevel}`;
+
+      if (boss && boss.hp > 0) {
+        document.getElementById('boss-hp-txt').textContent = `${Math.ceil(boss.hp)}/${boss.maxHp}`;
+        document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else {
+        document.getElementById('boss-hud').classList.add('hidden');
+      }
+
+      const ql = document.getElementById('quest-list');
+      ql.innerHTML = Object.values(state.quests).map(q => {
+        const mark = q.done ? '✅' : '▫️';
+        const extra = q.goal ? ` (${q.progress}/${q.goal})` : '';
+        return `<li class="${q.done ? 'text-emerald-300 line-through opacity-80' : ''}">${mark} ${q.title}${extra}</li>`;
+      }).join('');
+    }
+
+    function gainXP(amount) {
+      const p = state.player;
+      p.xp += amount;
+      state.score += amount;
+      while (p.xp >= p.xpNext) {
+        p.xp -= p.xpNext;
+        p.level++;
+        p.sp++;
+        p.maxHp += 15; p.hp = p.maxHp;
+        p.maxMp += 10; p.mp = p.maxMp;
+        p.atk += 3;
+        p.xpNext = Math.round(p.xpNext * 1.25);
+        showToast(`Level Up! Sylon is now Level ${p.level} (+1 Skill Point)`);
+        SFX.heal();
+      }
+      saveHighScore(state.score, state.gameLevel, (Date.now() - state.startTime) / 1000);
+      updateHUD();
+    }
+
+    // ==================== 8. COMBAT & ACTIONS ====================
+    function doAttack() {
+      if (!state.started || state.paused) return;
+      const p = state.player;
+      if (p.attackCd > 0) return;
+      p.attackCd = 0.28;
+      SFX.laser();
+
+      // Forward direction from camera yaw
+      const dir = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw)).normalize();
+      const proj = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0x00ffcc })
+      );
+      proj.position.copy(playerRig.root.position).add(new THREE.Vector3(0, 1.3, 0)).addScaledVector(dir, 1.2);
+      scene.add(proj);
+      projectiles.push({ mesh: proj, dir, speed: 34, life: 1.4, dmg: p.atk + state.skills.dynamicCirc * 4 });
+    }
+
+    function useGauzeHeal() {
+      if (!state.started) return;
+      const p = state.player;
+      if (p.gauze <= 0) { showToast('No Medicinal Gauze left!'); return; }
+      p.gauze--;
+      const healAmt = 45 + state.skills.gauzeMastery * 15;
+      p.hp = Math.min(p.maxHp, p.hp + healAmt);
+      SFX.heal();
+      floatingText(`+${healAmt} HP (Gauze)`, '#00ffcc');
+      updateHUD();
+    }
+
+    function doDash() {
+      if (!state.started || state.player.dashCd > 0) return;
+      state.player.dashCd = 1.0;
+      const dir = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw)).normalize();
+      playerRig.root.position.addScaledVector(dir, 4.2);
+      SFX.laser();
+    }
+
+    function onBossDefeated() {
+      state.quests.boss.done = true;
+      state.score += 500 * state.gameLevel;
+      saveHighScore(state.score, state.gameLevel, (Date.now() - state.startTime) / 1000);
+      spawnFireworks(8);
+      speakVoice('Victory! Humility and patience have prevailed!', 'doom');
+      state.paused = true;
+
+      const hs = loadHighScores();
+      document.getElementById('victory-stats').innerHTML = `
+        <div>Score: <b class="text-amber-300">${state.score}</b></div>
+        <div>Highest Score (Permanent): <b class="text-[#00ffcc]">${hs.bestScore}</b></div>
+        <div>Current Level: <b>${state.gameLevel}</b> ${state.endless ? '(Endless / 100)' : ''}</div>
+      `;
+      if (state.endless && state.gameLevel >= 100) {
+        document.getElementById('victory-title').textContent = 'GRAND CHAMPION Lv.100!';
+        document.getElementById('victory-desc').textContent = 'You conquered all 100 Endless levels! Your permanent high score is saved forever. Ready for a New Game?';
+      } else {
+        document.getElementById('victory-title').textContent = 'The Synapse Prevails!';
+        document.getElementById('victory-desc').textContent = 'Humility and patience conquered the Scotch-Tape Leviathan! Choose Next Level or Endless Mode (Lv.1–100).';
+      }
+      document.getElementById('victory-backdrop').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function startNextLevel(enableEndless) {
+      document.getElementById('victory-backdrop').classList.add('hidden');
+      if (state.endless && state.gameLevel >= 100) {
+        state.gameLevel = 1;
+        state.endless = false;
+        state.score = 0;
+        state.startTime = Date.now();
+      } else {
+        state.gameLevel++;
+        if (enableEndless) state.endless = true;
+      }
+      state.player.hp = state.player.maxHp;
+      state.player.mp = state.player.maxMp;
+      state.player.gauze += 2;
+      state.paused = false;
+      spawnWave(state.gameLevel);
+      showToast(state.endless ? `Endless Mode Level ${state.gameLevel}/100 Started!` : `Level ${state.gameLevel} Started!`);
+      SFX.horn();
+    }
+
+    // ==================== 9. MODALS (STORY, INVENTORY, SKILLS, RIG INFO TAGLISH) ====================
+    function openModal(title, html) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('generic-modal').classList.remove('hidden');
+    }
+    document.getElementById('modal-close').addEventListener('click', () => {
+      document.getElementById('generic-modal').classList.add('hidden');
+    });
+
+    function openStoryModal() {
+      openModal('Chapter 42: The Synapse — Full Story', `<pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed text-teal-50/90">${FULL_STORY}</pre>`);
+    }
+
+    function openRigModal() {
+      openModal('Realistic Articulated 3D Humanoid Rig (Taglish Guide)', `
+        <div class="space-y-2.5 text-xs sm:text-sm">
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">1. Head, Cranium & Facial Rig:</b> Hiwalay na Jaw bone para sa lip-sync/emosyon, LeftEye & RightEye, at warm subsurface-like (SSS) tint sa ilong at tenga para natural tumagos ang ilaw.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">2. Neck & Clavicles:</b> May auto-lift ang balikat (Left/Right Shoulder) kapag itinaas ang braso sa pag-atake.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">3. Thorax, Ribcage & Abdomen:</b> Nahahati sa 3 spine segments (Spine, Chest, UpperChest) para natural ang breathing idle at pag-lean.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">4. Pelvis / Hips:</b> Ito ang root bone ng humanoid avatar na nagdadala ng Center of Mass at Root Motion.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">5. Arms + Twist Bones:</b> UpperArm, UpperArmTwist, LowerArm, ForearmTwist para hindi magmukhang "candy wrapper" ang braso kapag umiikot.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">6. Hands & Phalanges:</b> Articulated hand na may finger clusters na humahawak sa Synapse Blade / Gauze.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">7. Thighs, Knees & Shins:</b> UpperLeg at LowerLeg na may knee hinge bend limit para hindi bumaliktad ang tuhod.</div>
+          <div class="p-3 rounded-xl bg-black/30 border border-[#00ffcc]/25"><b class="text-[#00ffcc]">8. Ankles, Feet & Toes:</b> Foot at Toes group na sumasabay sa ground plane at nagti-trigger ng footstep SFX habang naglalakad.</div>
+        </div>
+      `);
+    }
+
+    function openInventoryModal() {
+      const itemsHtml = state.inventory.map(it => {
+        const qty = it.id === 'gauze' ? state.player.gauze : it.count;
+        let btn = '';
+        if (it.id === 'gauze') btn = `<button onclick="window._useItem('gauze')" class="syn-btn rounded-lg px-3 py-1 text-xs">Use</button>`;
+        if (it.id === 'formula') btn = `<button onclick="window._useItem('formula')" class="syn-btn rounded-lg px-3 py-1 text-xs">Drink</button>`;
+        if (it.id === 'tape') btn = `<button onclick="window._useItem('tape')" class="rounded-lg px-3 py-1 text-xs bg-rose-600/50 border border-rose-400">Test Tape</button>`;
+        return `<div class="flex items-center justify-between p-3 rounded-xl bg-black/30 border border-[#00ffcc]/20">
+          <div><div class="font-bold text-[#00ffcc]">${it.name} <span class="text-xs text-teal-200">x${qty}</span></div><div class="text-xs text-teal-100/75">${it.desc}</div></div>
+          ${btn}
+        </div>`;
+      }).join('');
+      openModal('Inventory & Equipment', itemsHtml);
+    }
+
+    window._useItem = (id) => {
+      if (id === 'gauze') useGauzeHeal();
+      else if (id === 'formula') {
+        state.player.mp = Math.min(state.player.maxMp, state.player.mp + 40);
+        SFX.heal();
+        floatingText('+40 Patience', '#38bdf8');
+        updateHUD();
+      } else if (id === 'tape') {
+        state.player.hp = Math.max(5, state.player.hp - 25);
+        SFX.hit();
+        floatingText('-25 HP (Pride/Scotch Tape!)', '#f43f5e');
+        speakVoice('Do not use scotch tape on open nerves! Use medicinal gauze!', 'doom');
+        updateHUD();
+      }
+      openInventoryModal();
+    };
+
+    function openSkillsModal() {
+      const defs = [
+        ['humilityAura', 'Humility Aura', 'Increases Humility & defense'],
+        ['patienceRegen', 'Patience Regen', 'Faster Patience/Energy regen'],
+        ['gauzeMastery', 'Gauze Mastery', '+15 HP per Medicinal Gauze'],
+        ['dynamicCirc', 'Dynamic Circulation', '+4 Attack damage'],
+        ['twistAgility', 'Twist-Bone Agility', 'Faster movement speed']
+      ];
+      const html = `<div class="text-xs text-amber-300 font-bold mb-2">Available Skill Points: ${state.player.sp}</div>` +
+        defs.map(([k, name, desc]) => `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-black/30 border border-[#00ffcc]/20">
+            <div><div class="font-bold text-[#00ffcc]">${name} (Lv.${state.skills[k]})</div><div class="text-xs text-teal-100/75">${desc}</div></div>
+            <button onclick="window._upSkill('${k}')" class="syn-btn rounded-lg px-3 py-1 text-xs font-bold">+ Upgrade</button>
+          </div>`).join('');
+      openModal('Progression & Skill Tree', html);
+    }
+    window._upSkill = (k) => {
+      if (state.player.sp <= 0) { showToast('No Skill Points left!'); return; }
+      state.player.sp--;
+      state.skills[k]++;
+      if (k === 'humilityAura') state.player.humility += 3;
+      if (k === 'twistAgility') state.player.spd += 0.08;
+      SFX.heal();
+      updateHUD();
+      openSkillsModal();
+    };
+
+    // ==================== 10. NPC DIALOGUE ====================
+    let nearestNpc = null;
+    function openDialogue(npc) {
+      state.speakingNpc = npc.id;
+      document.getElementById('dlg-speaker').textContent = npc.name;
+      document.getElementById('dlg-text').textContent = npc.dialogue;
+      const actions = document.getElementById('dlg-actions');
+      actions.innerHTML = '';
+
+      if (npc.id === 'meranda' && !state.quests.meranda.done) {
+        const b = document.createElement('button');
+        b.className = 'syn-btn rounded-xl px-4 py-1.5 text-xs font-bold';
+        b.textContent = 'Guide Stretch, Erect & Relax';
+        b.onclick = () => {
+          state.quests.meranda.done = true;
+          gainXP(80);
+          SFX.heal();
+          showToast('Quest Complete: Meranda’s nerve circulation restored!');
+          document.getElementById('dlg-text').textContent = 'Thank you, Sylon! My hands and feet can move smoothly again!';
+          actions.innerHTML = '';
+        };
+        actions.appendChild(b);
+      } else if ((npc.id === 'sengy' || npc.id === 'wondernaut') && !state.quests.sengy.done) {
+        const b = document.createElement('button');
+        b.className = 'syn-btn rounded-xl px-4 py-1.5 text-xs font-bold';
+        b.textContent = 'Heal Sengy with Medicinal Gauze';
+        b.onclick = () => {
+          state.quests.sengy.done = true;
+          state.player.gauze = Math.max(0, state.player.gauze - 1);
+          gainXP(120);
+          SFX.heal();
+          showToast('Quest Complete: Sengy healed! Title earned: The Synapse!');
+          document.getElementById('dlg-text').textContent = 'You listened with humility and patience, Sylon. You are now "The Synapse"!';
+          actions.innerHTML = '';
+        };
+        actions.appendChild(b);
+      }
+
+      document.getElementById('dialogue-modal').classList.remove('hidden');
+      speakVoice(npc.dialogue, npc.style);
+    }
+    document.getElementById('dlg-close').addEventListener('click', () => {
+      document.getElementById('dialogue-modal').classList.add('hidden');
+      state.speakingNpc = null;
+    });
+
+    // ==================== 11. INPUTS & CONTROLS ====================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!state.started) return;
+      if (e.code === 'KeyV') toggleCamera();
+      if (e.code === 'KeyF') doAttack();
+      if (e.code === 'KeyG') useGauzeHeal();
+      if (e.code === 'KeyE' && nearestNpc) openDialogue(nearestNpc);
+      if (e.code === 'Space' && state.player.onGround) {
+        state.player.velY = 8.5;
+        state.player.onGround = false;
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let dragging = false, lastX = 0;
+    canvas.addEventListener('mousedown', (e) => {
+      if (!state.started) return;
+      if (e.button === 0) doAttack();
+      dragging = true; lastX = e.clientX;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging || !state.started) return;
+      state.camYaw -= (e.clientX - lastX) * 0.005;
+      lastX = e.clientX;
+    });
+
+    // Mobile Touch D-Pad
+    const touchMove = { up: false, down: false, left: false, right: false };
+    document.querySelectorAll('.m-btn').forEach(btn => {
+      const dir = btn.dataset.move;
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); touchMove[dir] = true; });
+      btn.addEventListener('touchend', () => { touchMove[dir] = false; });
+      btn.addEventListener('mousedown', () => { touchMove[dir] = true; });
+      btn.addEventListener('mouseup', () => { touchMove[dir] = false; });
+    });
+
+    function toggleCamera() {
+      state.cameraMode = state.cameraMode === '3p' ? '1p' : '3p';
+      playerRig.root.visible = state.cameraMode === '3p';
+      showToast(`Camera: ${state.cameraMode === '3p' ? 'Third-Person' : 'First-Person'}`);
+    }
+
+    // UI Button Listeners
+    document.querySelectorAll('.class-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.class-card').forEach(c => c.classList.remove('ring-2', 'ring-[#00ffcc]'));
+        card.classList.add('ring-2', 'ring-[#00ffcc]');
+        state.className = card.dataset.class;
+      });
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      ensureAudio();
+      startBGM();
+      const cls = CLASSES[state.className];
+      state.player.maxHp = cls.hp; state.player.hp = cls.hp;
+      state.player.maxMp = cls.mp; state.player.mp = cls.mp;
+      state.player.atk = cls.atk; state.player.spd = cls.spd;
+      state.player.humility = cls.hum;
+      state.started = true;
+      state.startTime = Date.now();
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      spawnWave(1);
+      SFX.horn();
+      speakVoice('Welcome to Chapter 42, The Synapse. Be humble and patient.', 'doom');
+      updateHUD();
+    });
+
+    document.getElementById('btn-open-story-start').addEventListener('click', openStoryModal);
+    document.getElementById('btn-open-rig-start').addEventListener('click', openRigModal);
+    document.getElementById('btn-story').addEventListener('click', openStoryModal);
+    document.getElementById('btn-rig').addEventListener('click', openRigModal);
+    document.getElementById('btn-inv').addEventListener('click', openInventoryModal);
+    document.getElementById('btn-skills').addEventListener('click', openSkillsModal);
+    document.getElementById('btn-cam').addEventListener('click', toggleCamera);
+    document.getElementById('btn-attack').addEventListener('click', doAttack);
+    document.getElementById('btn-heal').addEventListener('click', useGauzeHeal);
+    document.getElementById('btn-dash').addEventListener('click', doDash);
+    document.getElementById('btn-interact').addEventListener('click', () => { if (nearestNpc) openDialogue(nearestNpc); });
+    document.getElementById('btn-music').addEventListener('click', (e) => {
+      bgmEnabled = !bgmEnabled;
+      e.target.textContent = `BGM: ${bgmEnabled ? 'On' : 'Off'}`;
+    });
+
+    // Victory Dialog Buttons + CRITICAL Backdrop Click = Fireworks & Auto Endless Mode
+    document.getElementById('btn-next-level').addEventListener('click', () => startNextLevel(false));
+    document.getElementById('btn-endless').addEventListener('click', () => startNextLevel(true));
+    document.getElementById('victory-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'victory-backdrop') {
+        spawnFireworks(10);
+        startNextLevel(true);
+      }
+    });
+
+    // Display permanent high score on start screen
+    const initHs = loadHighScores();
+    document.getElementById('start-highscore').textContent =
+      `Permanent High Score: ${initHs.bestScore} pts • Highest Level: Lv.${initHs.highestLevel}`;
+
+    // ==================== 12. MINI-MAP RENDER ====================
+    const mmCanvas = document.getElementById('minimap');
+    const mmCtx = mmCanvas.getContext('2d');
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height;
+      mmCtx.clearRect(0, 0, w, h);
+      const mapX = (x) => w / 2 + x * 1.4;
+      const mapY = (z) => h / 2 + z * 1.4;
+
+      // NPCs (cyan)
+      mmCtx.fillStyle = '#38bdf8';
+      npcs.forEach(n => { mmCtx.beginPath(); mmCtx.arc(mapX(n.x), mapY(n.z), 3, 0, Math.PI * 2); mmCtx.fill(); });
+      // Enemies (orange)
+      mmCtx.fillStyle = '#fb923c';
+      enemies.forEach(e => { mmCtx.beginPath(); mmCtx.arc(mapX(e.mesh.position.x), mapY(e.mesh.position.z), 2.5, 0, Math.PI * 2); mmCtx.fill(); });
+      // Boss (red)
+      if (boss && boss.hp > 0) {
+        mmCtx.fillStyle = '#f43f5e';
+        mmCtx.beginPath(); mmCtx.arc(mapX(boss.mesh.position.x), mapY(boss.mesh.position.z), 4.5, 0, Math.PI * 2); mmCtx.fill();
+      }
+      // Player (neon green)
+      mmCtx.fillStyle = '#00ffcc';
+      mmCtx.beginPath(); mmCtx.arc(mapX(playerRig.root.position.x), mapY(playerRig.root.position.z), 4, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    // ==================== 13. MAIN LOOP ====================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      // Rotate camera with Q/E
+      if (keys['KeyQ']) state.camYaw += 2.0 * dt;
+      if (keys['KeyE'] && !nearestNpc) state.camYaw -= 2.0 * dt;
+
+      let moving = false;
+      if (state.started && !state.paused) {
+        const p = state.player;
+        if (p.attackCd > 0) p.attackCd -= dt;
+        if (p.dashCd > 0) p.dashCd -= dt;
+        p.mp = Math.min(p.maxMp, p.mp + (4 + state.skills.patienceRegen * 2) * dt);
+
+        // Movement input
+        let moveZ = 0, moveX = 0;
+        if (keys['KeyW'] || keys['ArrowUp'] || touchMove.up) moveZ -= 1;
+        if (keys['KeyS'] || keys['ArrowDown'] || touchMove.down) moveZ += 1;
+        if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) moveX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) moveX += 1;
+
+        if (moveZ !== 0 || moveX !== 0) {
+          moving = true;
+          const sprint = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.45 : 1.0;
+          const spd = 9.5 * p.spd * sprint;
+          const fwd = new THREE.Vector3(Math.sin(state.camYaw), 0, Math.cos(state.camYaw));
+          const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
+          const moveDir = fwd.multiplyScalar(moveZ).add(right.multiplyScalar(moveX)).normalize();
+          playerRig.root.position.addScaledVector(moveDir, spd * dt);
+          playerRig.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+
+          // Footstep SFX
+          p.stepTimer -= dt;
+          if (p.stepTimer <= 0 && p.onGround) { SFX.step(); p.stepTimer = 0.32 / sprint; }
+        }
+
+        // Arena bounds
+        const distFromCenter = Math.hypot(playerRig.root.position.x, playerRig.root.position.z);
+        if (distFromCenter > 52) {
+          playerRig.root.position.x *= 52 / distFromCenter;
+          playerRig.root.position.z *= 52 / distFromCenter;
+        }
+
+        // Gravity / Jump
+        playerRig.root.position.y += p.velY * dt;
+        if (playerRig.root.position.y > 0) p.velY -= 22 * dt;
+        else { playerRig.root.position.y = 0; p.velY = 0; p.onGround = true; }
+
+        // Pickups
+        pickups.forEach(pk => {
+          if (pk.collected) return;
+          pk.mesh.rotation.y += dt * 2;
+          if (pk.mesh.position.distanceTo(playerRig.root.position) < 2.2) {
+            pk.collected = true;
+            pk.mesh.visible = false;
+            p.nodes++;
+            p.gauze++;
+            state.quests.nodes.progress = Math.min(state.quests.nodes.goal, p.nodes);
+            if (state.quests.nodes.progress >= state.quests.nodes.goal) state.quests.nodes.done = true;
+            SFX.heal();
+            gainXP(35);
+            showToast('Collected Synapse Node (+1 Gauze, +35 XP)');
+          }
+        });
+
+        // Nearest NPC check
+        nearestNpc = null;
+        npcs.forEach(n => {
+          animateRig(n.rig, t, false, state.speakingNpc === n.id, false);
+          if (n.rig.root.position.distanceTo(playerRig.root.position) < 3.6) nearestNpc = n;
+        });
+        const ip = document.getElementById('interact-prompt');
+        if (nearestNpc) {
+          ip.classList.remove('hidden');
+          document.getElementById('btn-interact').textContent = `Press E to Talk to ${nearestNpc.name}`;
+        } else {
+          ip.classList.add('hidden');
+        }
+
+        // Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.mesh.position.addScaledVector(pr.dir, pr.speed * dt);
+          pr.life -= dt;
+          let hit = false;
+
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const en = enemies[j];
+            if (en.mesh.position.distanceTo(pr.mesh.position) < 1.9) {
+              en.hp -= pr.dmg;
+              SFX.hit();
+              floatingText(`-${pr.dmg}`, '#fbbf24');
+              hit = true;
+              if (en.hp <= 0) {
+                scene.remove(en.mesh);
+                enemies.splice(j, 1);
+                gainXP(40 + state.gameLevel * 5);
+              }
+              break;
+            }
+          }
+          if (!hit && boss && boss.hp > 0 && boss.mesh.position.distanceTo(pr.mesh.position) < 3.2) {
+            boss.hp -= pr.dmg;
+            SFX.hit();
+            floatingText(`-${pr.dmg}`, '#f43f5e');
+            hit = true;
+            if (boss.hp <= 0) {
+              scene.remove(boss.mesh);
+              onBossDefeated();
+            }
+          }
+
+          if (hit || pr.life <= 0) {
+            scene.remove(pr.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Enemy AI
+        enemies.forEach(en => {
+          const d = en.mesh.position.distanceTo(playerRig.root.position);
+          if (d > 2.2) {
+            const dir = playerRig.root.position.clone().sub(en.mesh.position).normalize();
+            en.mesh.position.addScaledVector(dir, en.spd * dt);
+            en.mesh.lookAt(playerRig.root.position.x, 0, playerRig.root.position.z);
+          } else {
+            en.cd -= dt;
+            if (en.cd <= 0) {
+              en.cd = 1.2;
+              const dmg = Math.max(2, en.atk - Math.floor(p.humility * 0.25));
+              p.hp = Math.max(0, p.hp - dmg);
+              SFX.hit();
+              floatingText(`-${dmg}`, '#f43f5e');
+            }
+          }
+        });
+
+        // Boss AI
+        if (boss && boss.hp > 0) {
+          const d = boss.mesh.position.distanceTo(playerRig.root.position);
+          if (d > 3.6) {
+            const dir = playerRig.root.position.clone().sub(boss.mesh.position).normalize();
+            boss.mesh.position.addScaledVector(dir, boss.spd * dt);
+            boss.mesh.lookAt(playerRig.root.position.x, 0, playerRig.root.position.z);
+          } else {
+            boss.cd -= dt;
+            if (boss.cd <= 0) {
+              boss.cd = 1.4;
+              const dmg = Math.max(4, boss.atk - Math.floor(p.humility * 0.3));
+              p.hp = Math.max(0, p.hp - dmg);
+              SFX.hit();
+              floatingText(`-${dmg} BOSS`, '#fb7185');
+            }
+          }
+        }
+
+        // Respawn if HP hits 0 (keep permanent high score!)
+        if (p.hp <= 0) {
+          showToast('Sylon fainted! Reviving with humility...');
+          p.hp = p.maxHp;
+          playerRig.root.position.set(0, 0, 10);
+        }
+
+        updateHUD();
+        drawMinimap();
+      }
+
+      animateRig(playerRig, t, moving, false, state.player.attackCd > 0.1);
+
+      // Camera Update
+      if (state.cameraMode === '3p') {
+        const dist = 10.5;
+        const cx = playerRig.root.position.x + Math.sin(state.camYaw) * dist;
+        const cz = playerRig.root.position.z + Math.cos(state.camYaw) * dist;
+        camera.position.set(cx, playerRig.root.position.y + 4.8, cz);
+        camera.lookAt(playerRig.root.position.x, playerRig.root.position.y + 1.6, playerRig.root.position.z);
+      } else {
+        camera.position.set(playerRig.root.position.x, playerRig.root.position.y + 1.75, playerRig.root.position.z);
+        camera.lookAt(
+          playerRig.root.position.x - Math.sin(state.camYaw) * 10,
+          playerRig.root.position.y + 1.7,
+          playerRig.root.position.z - Math.cos(state.camYaw) * 10
+        );
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
